@@ -10,11 +10,10 @@ enum class PersonalTaskType {
 }
 
 enum class TaskFrequency {
-    ONE_TIME,
-    DAILY,
-    WEEKLY,
-    MONTHLY,
-    CUSTOM
+    DAYS,
+    WEEKS,
+    MONTHS,
+    YEARS
 }
 
 @Entity(
@@ -58,6 +57,8 @@ data class PersonalTask(
     val description: String = "",
     val icon: String? = null,
     val dueDate: Instant? = null,
+    val frequency: TaskFrequency? = null,
+    val frequencyInterval: Int = 1,
     val createdAt: Instant,
     val updatedAt: Instant
 )

@@ -2,7 +2,9 @@ package data.local.repositories
 
 import data.local.database.*
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 class PersonalTaskRepository(
     private val dao: PersonalTaskDao,
@@ -12,6 +14,21 @@ class PersonalTaskRepository(
     fun getAllTrackers() = dao.getAllTrackers()
     suspend fun insert(task: PersonalTask) = dao.insert(task)
     suspend fun delete(task: PersonalTask) = dao.delete(task)
+
+    suspend fun completeReminder(task: PersonalTask) {
+        if (task.frequency != null && task.dueDate != null) {
+            val zoned = task.dueDate.atZone(ZoneId.systemDefault())
+            val next = when (task.frequency) {
+                TaskFrequency.DAYS -> zoned.plusDays(task.frequencyInterval.toLong())
+                TaskFrequency.WEEKS -> zoned.plusWeeks(task.frequencyInterval.toLong())
+                TaskFrequency.MONTHS -> zoned.plusMonths(task.frequencyInterval.toLong())
+                TaskFrequency.YEARS -> zoned.plusYears(task.frequencyInterval.toLong())
+            }
+            dao.update(task.copy(dueDate = next.toInstant(), updatedAt = Instant.now()))
+        } else {
+            dao.delete(task)
+        }
+    }
 
     fun isTrackerCompletedToday(taskId: String): Flow<Boolean?> =
         trackerDao.isCompletedOn(taskId, LocalDate.now())

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import data.local.database.PersonalTask
 import data.local.database.PersonalTaskType
+import data.local.database.TaskFrequency
 import data.local.repositories.PersonalTaskRepository
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -41,12 +42,18 @@ class PersonalTaskViewModel(private val repo: PersonalTaskRepository) : ViewMode
         viewModelScope.launch { repo.delete(task) }
     }
 
+    fun completeReminder(task: PersonalTask) {
+        viewModelScope.launch { repo.completeReminder(task) }
+    }
+
     fun createTask(
         type: PersonalTaskType,
         title: String,
         description: String,
         icon: String?,
-        dueDate: Instant?
+        dueDate: Instant?,
+        frequency: TaskFrequency? = null,
+        frequencyInterval: Int = 1
     ) {
         viewModelScope.launch {
             val now = Instant.now()
@@ -58,6 +65,8 @@ class PersonalTaskViewModel(private val repo: PersonalTaskRepository) : ViewMode
                     description = description,
                     icon = icon,
                     dueDate = dueDate,
+                    frequency = frequency,
+                    frequencyInterval = frequencyInterval,
                     createdAt = now,
                     updatedAt = now
                 )

@@ -42,6 +42,7 @@ import data.local.repositories.PersonalTaskRepository
 import ui.components.CreateTaskSheet
 import ui.components.iconForName
 import ui.viewmodels.PersonalTaskViewModel
+import java.time.Duration
 import java.time.Instant
 
 class MainActivity : ComponentActivity() {
@@ -196,7 +197,7 @@ fun KeepApp() {
                         task = task,
                         isCompletedToday = trackerCompletions[task.id] ?: false,
                         onToggleTracker = { viewModel.toggleTrackerToday(task.id) },
-                        onComplete = { viewModel.deleteTask(task) },
+                        onComplete = { viewModel.completeReminder(task) },
                         onDelete = { viewModel.deleteTask(task) }
                     )
                 }
@@ -208,13 +209,15 @@ fun KeepApp() {
         CreateTaskSheet(
             isReminder = selectedTab == Tab.Reminders,
             onDismiss = { showCreateSheet = false },
-            onSave = { title, description, icon, dueDate ->
+            onSave = { title, description, icon, dueDate, frequency, frequencyInterval ->
                 viewModel.createTask(
                     type = if (selectedTab == Tab.Reminders) PersonalTaskType.REMINDER else PersonalTaskType.TRACKER,
                     title = title,
                     description = description,
                     icon = icon,
-                    dueDate = dueDate
+                    dueDate = dueDate,
+                    frequency = frequency,
+                    frequencyInterval = frequencyInterval
                 )
                 showCreateSheet = false
             }
@@ -282,15 +285,28 @@ private fun TaskCard(
                     MaterialTheme.colorScheme.onPrimaryContainer
                 else MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text(
-                text = task.title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = task.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!isTracker && task.dueDate != null) {
+                    Text(
+                        text = formatDueIn(task.dueDate),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                }
+            }
 
             DropdownMenu(
                 expanded = showMenu,
@@ -320,11 +336,24 @@ private fun TaskCard(
     }
 }
 
+private fun formatDueIn(dueDate: Instant): String {
+    val dur = Duration.between(Instant.now(), dueDate)
+    val negative = dur.isNegative
+    val abs = dur.abs()
+    val label = when {
+        abs.toHours() < 1 -> "${abs.toMinutes()} min"
+        abs.toDays() < 1 -> "${abs.toHours()} hours"
+        abs.toDays() < 30 -> "${abs.toDays()} days"
+        else -> "${abs.toDays() / 30} months"
+    }
+    return if (negative) "overdue by $label" else "due in $label"
+}
+
 // ponytail: linear interpolation, clamp to 0..1
 private fun reminderProgress(createdAt: Instant, dueDate: Instant): Float {
     val now = Instant.now()
     val total = dueDate.toEpochMilli() - createdAt.toEpochMilli()
     if (total <= 0) return 1f
     val elapsed = now.toEpochMilli() - createdAt.toEpochMilli()
-    return (elapsed.toFloat() / total).coerceIn(0f, 1f)
+    return (1f - elapsed.toFloat() / total).coerceIn(0f, 1f)
 }

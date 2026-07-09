@@ -14,7 +14,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import data.local.database.TaskFrequency
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -53,13 +56,15 @@ fun iconForName(name: String): ImageVector? =
 fun CreateTaskSheet(
     isReminder: Boolean,
     onDismiss: () -> Unit,
-    onSave: (title: String, description: String, icon: String?, dueDate: Instant?) -> Unit,
+    onSave: (title: String, description: String, icon: String?, dueDate: Instant?, frequency: TaskFrequency?, frequencyInterval: Int) -> Unit,
 ) {
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var selectedIcon by remember { mutableStateOf<String?>(null) }
     var selectedDateMillis by remember { mutableStateOf<Long?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var selectedFrequency by remember { mutableStateOf<TaskFrequency?>(TaskFrequency.WEEKS) }
+    var frequencyInterval by remember { mutableStateOf("1") }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -86,7 +91,9 @@ fun CreateTaskSheet(
                             title.trim(),
                             description.trim(),
                             selectedIcon,
-                            selectedDateMillis?.let { Instant.ofEpochMilli(it) }
+                            selectedDateMillis?.let { Instant.ofEpochMilli(it) },
+                            selectedFrequency,
+                            frequencyInterval.toIntOrNull()?.coerceAtLeast(1) ?: 1
                         )
                     },
                     enabled = title.isNotBlank()
@@ -147,6 +154,33 @@ fun CreateTaskSheet(
                                 .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
                         } ?: "Set due date"
                     )
+                }
+
+                Spacer(Modifier.height(16.dp))
+                Text("Repeat", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = frequencyInterval,
+                        onValueChange = { if (it.length <= 3) frequencyInterval = it.filter { c -> c.isDigit() } },
+                        modifier = Modifier.width(64.dp),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
+                        TaskFrequency.entries.forEachIndexed { index, freq ->
+                            SegmentedButton(
+                                selected = selectedFrequency == freq,
+                                onClick = { selectedFrequency = if (selectedFrequency == freq) null else freq },
+                                shape = SegmentedButtonDefaults.itemShape(index, TaskFrequency.entries.size)
+                            ) {
+                                Text(freq.name.lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
                 }
             }
         }
