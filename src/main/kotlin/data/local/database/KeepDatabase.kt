@@ -40,7 +40,7 @@ class Converters {
         RecurringTaskTemplate::class,
         HouseholdTaskInstance::class
     ],
-    version = 1,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -62,7 +62,7 @@ abstract class KeepDatabase : RoomDatabase() {
                     context.applicationContext,
                     KeepDatabase::class.java,
                     "keep.db"
-                ).build().also { instance = it }
+                ).fallbackToDestructiveMigration().build().also { instance = it }
             }
     }
 }
