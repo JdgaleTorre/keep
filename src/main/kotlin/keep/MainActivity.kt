@@ -16,7 +16,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import data.local.database.KeepDatabase
+import data.local.database.PersonalTaskType
+import data.local.repositories.PersonalTaskRepository
+import ui.components.CreateTaskSheet
+import ui.viewmodels.PersonalTaskViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,7 +37,53 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
 
+@Composable
+private fun EmptyState(modifier: Modifier = Modifier, tab: Tab) {
+    val (icon, title, subtitle) = when (tab) {
+        Tab.Reminders -> Triple(
+            Icons.Outlined.Notifications,
+            "All clear",
+            "No reminders yet.\nTap + to add one."
+        )
+        Tab.Trackers -> Triple(
+            Icons.Outlined.CheckCircle,
+            "No habits tracked",
+            "Start tracking a habit\nto see your progress here."
+        )
+        Tab.Household -> Triple(
+            Icons.Outlined.Home,
+            "No household yet",
+            "Create a household\nand add tasks to get started."
+        )
+    }
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(64.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+    }
 }
 
 private val KeepColorScheme = lightColorScheme(
@@ -57,7 +112,17 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KeepApp() {
+    val context = LocalContext.current
+    val viewModel: PersonalTaskViewModel = viewModel {
+        PersonalTaskViewModel(
+            PersonalTaskRepository(KeepDatabase.getInstance(context).personalTaskDao())
+        )
+    }
+    val reminders by viewModel.reminders.collectAsStateWithLifecycle()
+    val trackers by viewModel.trackers.collectAsStateWithLifecycle()
+
     var selectedTab by remember { mutableStateOf(Tab.Reminders) }
+    var showCreateSheet by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -80,46 +145,42 @@ fun KeepApp() {
                     )
                 }
             }
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 24.dp),
-        ) {
-            Spacer(Modifier.height(24.dp))
-            // ponytail: hardcoded counts until ViewModels wire real data
-            val taskCount = 0
-            val (title, subtitle) = when (selectedTab) {
-                Tab.Reminders -> if (taskCount > 0)
-                    "You have $taskCount task${if (taskCount != 1) "s" else ""} to do" to "Stay on top of your day"
-                else
-                    "All clear" to "No reminders. Add one to get started."
-                Tab.Trackers ->
-                    "Welcome back" to if (taskCount > 0) "You're tracking $taskCount habit${if (taskCount != 1) "s" else ""}" else "No trackers yet. Start tracking a habit."
-                Tab.Household ->
-                    "Your household" to if (taskCount > 0) "$taskCount task${if (taskCount != 1) "s" else ""} assigned" else "No household yet. Create one or add tasks."
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                if (selectedTab != Tab.Household) {
-                    FilledTonalIconButton(onClick = { /* TODO: open add dialog */ }) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Add")
-                    }
+        },
+        floatingActionButton = {
+            if (selectedTab != Tab.Household) {
+                FloatingActionButton(onClick = { showCreateSheet = true }) {
+                    Icon(Icons.Outlined.Add, contentDescription = "Add")
                 }
             }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    ) { padding ->
+        val tasks = when (selectedTab) {
+            Tab.Reminders -> reminders
+            Tab.Trackers -> trackers
+            Tab.Household -> emptyList()
+        }
+        if (tasks.isEmpty()) {
+            EmptyState(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                tab = selectedTab
             )
         }
+    }
+
+    if (showCreateSheet) {
+        CreateTaskSheet(
+            isReminder = selectedTab == Tab.Reminders,
+            onDismiss = { showCreateSheet = false },
+            onSave = { title, description, icon, dueDate ->
+                viewModel.createTask(
+                    type = if (selectedTab == Tab.Reminders) PersonalTaskType.REMINDER else PersonalTaskType.TRACKER,
+                    title = title,
+                    description = description,
+                    icon = icon,
+                    dueDate = dueDate
+                )
+                showCreateSheet = false
+            }
+        )
     }
 }

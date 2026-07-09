@@ -56,6 +56,7 @@ data class PersonalTask(
     val title: String,
     val type: PersonalTaskType,
     val description: String = "",
+    val icon: String? = null,
     val dueDate: Instant? = null,
     val createdAt: Instant,
     val updatedAt: Instant
