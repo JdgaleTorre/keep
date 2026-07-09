@@ -5,9 +5,7 @@ import androidx.lifecycle.viewModelScope
 import data.local.database.PersonalTask
 import data.local.database.PersonalTaskType
 import data.local.repositories.PersonalTaskRepository
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.util.UUID
@@ -19,6 +17,29 @@ class PersonalTaskViewModel(private val repo: PersonalTaskRepository) : ViewMode
 
     val trackers: StateFlow<List<PersonalTask>> = repo.getAllTrackers()
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    private val _trackerCompletions = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    val trackerCompletions: StateFlow<Map<String, Boolean>> = _trackerCompletions
+
+    init {
+        trackers.onEach { tasks ->
+            tasks.forEach { task -> observeTrackerCompletion(task.id) }
+        }.launchIn(viewModelScope)
+    }
+
+    private fun observeTrackerCompletion(taskId: String) {
+        repo.isTrackerCompletedToday(taskId).onEach { completed ->
+            _trackerCompletions.update { it + (taskId to (completed ?: false)) }
+        }.launchIn(viewModelScope)
+    }
+
+    fun toggleTrackerToday(taskId: String) {
+        viewModelScope.launch { repo.toggleTrackerToday(taskId) }
+    }
+
+    fun deleteTask(task: PersonalTask) {
+        viewModelScope.launch { repo.delete(task) }
+    }
 
     fun createTask(
         type: PersonalTaskType,
