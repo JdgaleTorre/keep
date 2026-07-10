@@ -42,6 +42,10 @@ import data.local.repositories.PersonalTaskRepository
 import ui.components.CreateTaskSheet
 import ui.components.iconForName
 import ui.viewmodels.PersonalTaskViewModel
+import widget.updateAllKeepWidgets
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
 
@@ -54,6 +58,12 @@ class MainActivity : ComponentActivity() {
                 KeepApp()
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // ponytail: refresh-on-leave; move into repository writes if split-screen staleness matters
+        CoroutineScope(Dispatchers.IO).launch { updateAllKeepWidgets(applicationContext) }
     }
 }
 
@@ -336,7 +346,7 @@ private fun TaskCard(
     }
 }
 
-private fun formatDueIn(dueDate: Instant): String {
+internal fun formatDueIn(dueDate: Instant): String {
     val dur = Duration.between(Instant.now(), dueDate)
     val negative = dur.isNegative
     val abs = dur.abs()
@@ -350,7 +360,7 @@ private fun formatDueIn(dueDate: Instant): String {
 }
 
 // ponytail: linear interpolation, clamp to 0..1
-private fun reminderProgress(createdAt: Instant, dueDate: Instant): Float {
+internal fun reminderProgress(createdAt: Instant, dueDate: Instant): Float {
     val now = Instant.now()
     val total = dueDate.toEpochMilli() - createdAt.toEpochMilli()
     if (total <= 0) return 1f
