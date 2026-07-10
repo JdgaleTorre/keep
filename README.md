@@ -19,6 +19,30 @@ Minimal habit tracker and personal reminders for Android. No notifications, no c
 
 Kotlin, Jetpack Compose + Material 3, Room, Glance (widgets). Coroutines and Flow throughout. No network permission, no external services. Min SDK 31.
 
+## Install
+
+Grab `app-release.apk` from the [latest release](../../releases/latest). On the
+phone, enable "install unknown apps" for your browser or files app, then tap the
+APK to install.
+
+Releases are built and signed automatically by CI on any `v*` tag:
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+Signing needs four repo secrets — `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`,
+`KEY_ALIAS`, `KEY_PASSWORD`. Generate the keystore once and base64-encode it:
+
+```sh
+keytool -genkey -v -keystore keep-release.jks -alias keep \
+  -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 keep-release.jks   # → KEYSTORE_BASE64
+```
+
+Keep the `.jks` safe — losing it means future updates can't overwrite the
+installed app.
+
 ## Build
 
 ```sh
