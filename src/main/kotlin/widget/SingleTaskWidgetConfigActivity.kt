@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.lifecycle.lifecycleScope
 import data.local.database.KeepDatabase
 import data.local.database.PersonalTask
@@ -67,11 +68,16 @@ class SingleTaskWidgetConfigActivity : ComponentActivity() {
     }
 
     private fun pick(task: PersonalTask, appWidgetId: Int, resultIntent: Intent) {
+        // finish() only after the state write + update complete — it cancels lifecycleScope
         lifecycleScope.launch {
             val glanceId = GlanceAppWidgetManager(this@SingleTaskWidgetConfigActivity)
                 .getGlanceIdBy(appWidgetId)
-            updateAppWidgetState(this@SingleTaskWidgetConfigActivity, glanceId) { prefs ->
-                prefs[SingleTaskWidget.KEY_TASK_ID] = task.id
+            updateAppWidgetState(
+                this@SingleTaskWidgetConfigActivity,
+                PreferencesGlanceStateDefinition,
+                glanceId
+            ) { prefs ->
+                prefs.toMutablePreferences().apply { this[SingleTaskWidget.KEY_TASK_ID] = task.id }
             }
             SingleTaskWidget().update(this@SingleTaskWidgetConfigActivity, glanceId)
             setResult(RESULT_OK, resultIntent)

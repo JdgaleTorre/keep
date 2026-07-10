@@ -5,8 +5,13 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -38,6 +43,7 @@ import data.local.database.PersonalTaskType
 import data.local.repositories.PersonalTaskRepository
 import keep.formatDueIn
 import keep.reminderProgress
+import ui.components.iconForName
 import kotlinx.coroutines.flow.first
 
 // ponytail: duplicated palette from KeepColorScheme (private in MainActivity), extract if it grows
@@ -68,7 +74,7 @@ class ToggleTaskAction : ActionCallback {
             PersonalTaskType.REMINDER.name ->
                 db.personalTaskDao().getById(taskId).first()?.let { repo.completeReminder(it) }
         }
-        updateAllKeepWidgets(context)
+        // no updateAllKeepWidgets: widgets collect Room flows and recompose on DB changes
     }
 }
 
@@ -76,6 +82,9 @@ class ToggleTaskAction : ActionCallback {
 fun TaskCell(task: PersonalTask, doneToday: Boolean, modifier: GlanceModifier = GlanceModifier) {
     val isTracker = task.type == PersonalTaskType.TRACKER
     val done = isTracker && doneToday
+    val icon = task.icon?.let { iconForName(it) } ?: Icons.Outlined.CheckCircle
+    val iconColor = if (done) 0xFF00363B.toInt() else 0xFF40484B.toInt()
+
     Box(
         modifier = modifier
             .background(if (done) WidgetPrimaryContainer else WidgetCard)
@@ -91,9 +100,16 @@ fun TaskCell(task: PersonalTask, doneToday: Boolean, modifier: GlanceModifier = 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (!isTracker && task.dueDate != null) {
                 Image(
-                    provider = ImageProvider(renderCircularProgress(reminderProgress(task.createdAt, task.dueDate))),
-                    contentDescription = "Progress",
+                    provider = ImageProvider(renderCircularProgress(reminderProgress(task.createdAt, task.dueDate), icon, iconColor)),
+                    contentDescription = task.title,
                     modifier = GlanceModifier.size(48.dp),
+                    contentScale = ContentScale.Fit
+                )
+            } else {
+                Image(
+                    provider = ImageProvider(renderIcon(icon, iconColor)),
+                    contentDescription = task.title,
+                    modifier = GlanceModifier.size(28.dp),
                     contentScale = ContentScale.Fit
                 )
             }
@@ -127,9 +143,8 @@ fun TaskCell(task: PersonalTask, doneToday: Boolean, modifier: GlanceModifier = 
     }
 }
 
-private fun renderCircularProgress(progress: Float): Bitmap {
-    val sizePx = 96
-    val strokePx = 12f
+internal fun renderCircularProgress(progress: Float, icon: ImageVector, iconColor: Int, sizePx: Int = 96): Bitmap {
+    val strokePx = sizePx / 8f
     val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bmp)
     val inset = strokePx / 2
@@ -139,11 +154,37 @@ private fun renderCircularProgress(progress: Float): Bitmap {
         strokeWidth = strokePx
         strokeCap = Paint.Cap.ROUND
     }
-    // track
     paint.color = 0xFFEDF6F9.toInt()
     canvas.drawArc(rect, 0f, 360f, false, paint)
-    // progress arc
     paint.color = 0xFF006D77.toInt()
     canvas.drawArc(rect, -90f, 360f * progress, false, paint)
+    drawIconOnCanvas(canvas, icon, iconColor, sizePx)
     return bmp
+}
+
+internal fun renderIcon(icon: ImageVector, color: Int, sizePx: Int = 56): Bitmap {
+    val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+    drawIconOnCanvas(Canvas(bmp), icon, color, sizePx)
+    return bmp
+}
+
+private fun drawIconOnCanvas(canvas: Canvas, icon: ImageVector, color: Int, sizePx: Int) {
+    val iconPx = sizePx * 0.45f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        this.color = color
+    }
+    val scale = iconPx / icon.defaultWidth.value
+    canvas.save()
+    canvas.translate((sizePx - iconPx) / 2f, (sizePx - iconPx) / 2f)
+    canvas.scale(scale, scale)
+    icon.root.forEach { group ->
+        if (group is androidx.compose.ui.graphics.vector.VectorPath) {
+            val path = group.pathData.toPath()
+            paint.style = if (group.fill != null) Paint.Style.FILL else Paint.Style.STROKE
+            if (group.fill == null) paint.strokeWidth = group.strokeLineWidth
+            canvas.drawPath(path.asAndroidPath(), paint)
+        }
+    }
+    canvas.restore()
 }

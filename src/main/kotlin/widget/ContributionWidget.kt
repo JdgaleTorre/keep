@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -25,7 +28,6 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.padding
 import data.local.database.KeepDatabase
 import keep.MainActivity
-import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import kotlin.math.ceil
 
@@ -37,17 +39,20 @@ class ContributionWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val db = KeepDatabase.getInstance(context)
-        val trackers = db.personalTaskDao().getAllTrackers().first()
-        val since = LocalDate.now().minusWeeks(MAX_WEEKS.toLong())
-        // ponytail: N small queries for N trackers; add a GROUP BY date DAO method if counts get large
-        val counts = HashMap<LocalDate, Int>()
-        for (tracker in trackers) {
-            db.trackerEntryDao().getHistoryByTaskIdSince(tracker.id, since).first()
-                .filter { it.completed }
-                .forEach { counts.merge(it.date, 1, Int::plus) }
-        }
 
         provideContent {
+            // reads live inside the composition so Room flows drive recomposition —
+            // a Glance session is long-lived and update() does not re-run provideGlance
+            val trackers by remember { db.personalTaskDao().getAllTrackers() }.collectAsState(emptyList())
+            val completed by remember {
+                db.trackerEntryDao().getCompletedSince(LocalDate.now().minusWeeks(MAX_WEEKS.toLong()))
+            }.collectAsState(emptyList())
+            val trackerIds = trackers.map { it.id }.toSet()
+            val counts = completed
+                .filter { it.taskId in trackerIds }
+                .groupingBy { it.date }
+                .eachCount()
+
             val size = LocalSize.current
             val density = LocalContext.current.resources.displayMetrics.density
             val widthPx = ((size.width.value - 2 * CARD_PADDING_DP) * density).toInt()

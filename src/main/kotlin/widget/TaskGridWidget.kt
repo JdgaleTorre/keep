@@ -1,6 +1,9 @@
 package widget
 
 import android.content.Context
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -26,24 +29,22 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import data.local.database.KeepDatabase
-import data.local.database.PersonalTaskType
 import keep.MainActivity
-import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 
 class TaskGridWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val db = KeepDatabase.getInstance(context)
-        val dao = db.personalTaskDao()
-        val tasks = (dao.getAllReminders().first() + dao.getAllTrackers().first()).take(6)
-        val today = LocalDate.now()
-        val done = tasks
-            .filter { it.type == PersonalTaskType.TRACKER }
-            .associate {
-                it.id to (db.trackerEntryDao().getByTaskIdAndDateSync(it.id, today)?.completed == true)
-            }
 
         provideContent {
+            // reads live inside the composition so Room flows drive recomposition —
+            // a Glance session is long-lived and update() does not re-run provideGlance
+            val reminders by remember { db.personalTaskDao().getAllReminders() }.collectAsState(emptyList())
+            val trackers by remember { db.personalTaskDao().getAllTrackers() }.collectAsState(emptyList())
+            val completedToday by remember { db.trackerEntryDao().getCompletedSince(LocalDate.now()) }.collectAsState(emptyList())
+            val tasks = (reminders + trackers).take(6)
+            val doneIds = completedToday.map { it.taskId }.toSet()
+
             if (tasks.isEmpty()) {
                 Box(
                     modifier = GlanceModifier
@@ -75,7 +76,7 @@ class TaskGridWidget : GlanceAppWidget() {
                             row.forEach { task ->
                                 // outer Box gives the gap; Glance backgrounds fill view padding
                                 Box(GlanceModifier.defaultWeight().fillMaxHeight().padding(2.dp)) {
-                                    TaskCell(task, done[task.id] == true, GlanceModifier.fillMaxSize())
+                                    TaskCell(task, task.id in doneIds, GlanceModifier.fillMaxSize())
                                 }
                             }
                             repeat(3 - row.size) { Spacer(GlanceModifier.defaultWeight()) }
