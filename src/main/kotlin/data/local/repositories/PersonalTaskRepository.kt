@@ -17,7 +17,9 @@ class PersonalTaskRepository(
 
     suspend fun completeReminder(task: PersonalTask) {
         if (task.frequency != null && task.dueDate != null) {
-            val zoned = task.dueDate.atZone(ZoneId.systemDefault())
+            // next occurrence counts from completion time, not the old due date,
+            // so an overdue reminder doesn't come back still overdue
+            val zoned = Instant.now().atZone(ZoneId.systemDefault())
             val next = when (task.frequency) {
                 TaskFrequency.DAYS -> zoned.plusDays(task.frequencyInterval.toLong())
                 TaskFrequency.WEEKS -> zoned.plusWeeks(task.frequencyInterval.toLong())

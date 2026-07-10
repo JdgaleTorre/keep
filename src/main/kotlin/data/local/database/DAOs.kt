@@ -84,6 +84,9 @@ interface TrackerEntryDao {
     @Query("SELECT * FROM tracker_entries WHERE taskId = :taskId AND date = :date")
     suspend fun getByTaskIdAndDateSync(taskId: String, date: LocalDate): TrackerEntry?
 
+    @Query("SELECT * FROM tracker_entries WHERE date >= :since AND completed = 1")
+    fun getCompletedSince(since: LocalDate): Flow<List<TrackerEntry>>
+
     @Query("DELETE FROM tracker_entries WHERE taskId = :taskId")
     suspend fun deleteByTaskId(taskId: String)
 }

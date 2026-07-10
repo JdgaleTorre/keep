@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_single_desc">One tracker or reminder — tap to complete</string>
+    <string name="widget_grid_desc">Your next six tasks at a glance</string>
+    <string name="widget_contribution_desc">Habit completion history, GitHub-style</string>
+</resources>
